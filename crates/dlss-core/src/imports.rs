@@ -72,7 +72,7 @@ impl ImportStore {
         let _version = metadata
             .version
             .ok_or_else(|| CoreError::Validation("import has no version resource".into()))?;
-        check_original_file_name(inspector, source, file_name)?;
+        check_dll_identity(inspector, source, file_name)?;
         let trust = verifier.verify(source, TrustPolicy::Strict)?;
         if let Some(problem) = nvidia_trust_problem(&trust) {
             return Err(CoreError::Validation(format!(
@@ -99,7 +99,7 @@ impl ImportStore {
         let version = stored_metadata
             .version
             .ok_or_else(|| CoreError::Validation("stored import has no version resource".into()))?;
-        check_original_file_name(inspector, &content_path, file_name)?;
+        check_dll_identity(inspector, &content_path, file_name)?;
         let stored_trust = verifier.verify(&content_path, TrustPolicy::Strict)?;
         if let Some(problem) = nvidia_trust_problem(&stored_trust) {
             return Err(CoreError::Validation(format!(
@@ -204,7 +204,7 @@ impl ImportStore {
                 "import index object metadata is invalid".into(),
             ));
         }
-        check_original_file_name(inspector, &expected_path, &record.file_name)?;
+        check_dll_identity(inspector, &expected_path, &record.file_name)?;
         let trust = verifier.verify(&expected_path, TrustPolicy::Strict)?;
         if let Some(problem) = nvidia_trust_problem(&trust) {
             return Err(CoreError::Validation(problem.into()));
@@ -249,31 +249,103 @@ pub fn nvidia_trust_problem(trust: &TrustReport) -> Option<&'static str> {
     }
 }
 
-/// Checks that the `OriginalFilename` in a DLL's version resource is
+/// The strings in a DLL's version resource that identify it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct VersionNames {
+    pub original_file_name: Option<String>,
+    pub internal_name: Option<String>,
+    pub product_name: Option<String>,
+}
+
+/// The `ProductName` of each NGX DLL. `InternalName` cannot identify them:
+/// Super Resolution and Ray Reconstruction both use `DLSS`.
+const NGX_PRODUCTS: &[(&str, &str)] = &[
+    ("NVIDIA DEEPDVC", "nvngx_deepdvc.dll"),
+    ("NVIDIA Deep Learning SuperSampling", "nvngx_dlss.dll"),
+    ("NVIDIA DLSS Ray Reconstruction", "nvngx_dlssd.dll"),
+    ("NVIDIA DLSS-G", "nvngx_dlssg.dll"),
+    ("NVIDIA DLSS-G MFGLW", "nvngx_dlssg.dll"),
+];
+
+/// The `ProductName` values Streamline DLLs use.
+const STREAMLINE_PRODUCTS: &[&str] = &[
+    "NVIDIA STREAMLINE",
+    "NVIDIA STREAMLINE PRODUCTION",
+    "NVIDIA STREAMLINE DEVELOPMENT",
+];
+
+impl VersionNames {
+    /// The file name of the DLL these strings describe, or `None` when they
+    /// do not identify one.
+    ///
+    /// NVIDIA's DLLs hold a build label in `OriginalFilename`, such as
+    /// `CL 38955375` or `SHA: b742680bf v2.14.16-rc2`. This held for every
+    /// release DLL in the public `NVIDIA/DLSS` tags from 2.2.1 to 310.9.16 and
+    /// the `NVIDIA-RTX/Streamline` tags from 1.0.0 to 2.14.16, where the
+    /// `ProductName` and `InternalName` rules below were checked. A label is
+    /// ignored, but an `OriginalFilename` that names a DLL decides.
+    ///
+    /// One DLL cannot be told apart this way. NVIDIA labelled the
+    /// `sl.imgui.dll` in Streamline 2.0.0 and 2.0.1 as `SL.NIS` in every
+    /// string, so it identifies as `sl.nis.dll`.
+    #[must_use]
+    pub fn file_name(&self) -> Option<String> {
+        if let Some(original) = &self.original_file_name
+            && Path::new(original)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("dll"))
+        {
+            return Some(original.clone());
+        }
+        let product = self.product_name.as_deref()?;
+        if let Some((_, file_name)) = NGX_PRODUCTS
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(product))
+        {
+            return Some((*file_name).to_owned());
+        }
+        if !STREAMLINE_PRODUCTS
+            .iter()
+            .any(|name| name.eq_ignore_ascii_case(product))
+        {
+            return None;
+        }
+        let internal = self.internal_name.as_deref()?.to_ascii_lowercase();
+        match internal.as_str() {
+            "sl.dlss_rr" => Some("sl.dlss_d.dll".into()),
+            _ if internal.starts_with("sl.") => Some(format!("{internal}.dll")),
+            _ => None,
+        }
+    }
+}
+
+/// Checks that the strings in a DLL's version resource identify it as
 /// `expected`, ignoring ASCII case.
 ///
 /// The name the user gave the file decides which installed DLL an import can
-/// replace. NVIDIA writes each DLL's real name into its version resource, so a
-/// renamed DLL, such as Frame Generation saved as `nvngx_dlss.dll`, is
-/// refused.
+/// replace. A renamed DLL, such as Frame Generation saved as
+/// `nvngx_dlss.dll`, is refused, and so is one that cannot be identified.
+/// Anyone can write these strings, so they prove nothing without the NVIDIA
+/// signature that every caller also requires.
 ///
 /// # Errors
-/// Returns an error when the version resource cannot be read, has no
-/// `OriginalFilename`, or names another file.
-pub fn check_original_file_name(
+/// Returns an error when the version resource cannot be read, does not
+/// identify the DLL, or identifies it as another one.
+pub fn check_dll_identity(
     inspector: &dyn DllInspector,
     path: &Path,
     expected: &OsStr,
 ) -> Result<(), CoreError> {
-    match inspector.original_file_name(path)? {
-        Some(original) if same_file_name(OsStr::new(&original), expected) => Ok(()),
-        Some(original) => Err(CoreError::Validation(format!(
-            "the DLL's version resource names it {original}, not {}",
+    match inspector.version_names(path)?.file_name() {
+        Some(actual) if same_file_name(OsStr::new(&actual), expected) => Ok(()),
+        Some(actual) => Err(CoreError::Validation(format!(
+            "the DLL's version resource identifies it as {actual}, not {}",
             expected.to_string_lossy()
         ))),
-        None => Err(CoreError::Validation(
-            "the DLL's version resource has no original file name".into(),
-        )),
+        None => Err(CoreError::Validation(format!(
+            "the DLL's version resource does not identify it as {}",
+            expected.to_string_lossy()
+        ))),
     }
 }
 
@@ -316,8 +388,8 @@ mod tests {
     struct Inspector {
         x64: bool,
         version: bool,
-        /// The `OriginalFilename` every inspected file reports.
-        original: Option<&'static str>,
+        /// The version strings every inspected file reports.
+        names: VersionNames,
     }
     impl DllInspector for Inspector {
         fn inspect(&self, path: &Path) -> Result<DllMetadata, CoreError> {
@@ -330,9 +402,22 @@ mod tests {
             })
         }
 
-        fn original_file_name(&self, _path: &Path) -> Result<Option<String>, CoreError> {
-            Ok(self.original.map(str::to_owned))
+        fn version_names(&self, _path: &Path) -> Result<VersionNames, CoreError> {
+            Ok(self.names.clone())
         }
+    }
+
+    fn names(original: &str, internal: &str, product: &str) -> VersionNames {
+        VersionNames {
+            original_file_name: Some(original.into()),
+            internal_name: Some(internal.into()),
+            product_name: Some(product.into()),
+        }
+    }
+
+    /// The strings in the `nvngx_dlss.dll` of Streamline 2.14.16.
+    fn super_resolution() -> VersionNames {
+        names("CL 38955375", "DLSS", "NVIDIA Deep Learning SuperSampling")
     }
 
     struct Trust {
@@ -363,7 +448,7 @@ mod tests {
         let inspector = Inspector {
             x64: true,
             version: true,
-            original: Some("nvngx_dlss.dll"),
+            names: super_resolution(),
         };
         let trusted = Trust {
             status: SignatureStatus::Trusted,
@@ -400,7 +485,7 @@ mod tests {
                     &Inspector {
                         x64: false,
                         version: true,
-                        original: Some("nvngx_dlss.dll"),
+                        names: super_resolution(),
                     },
                     &trusted,
                     42
@@ -414,7 +499,7 @@ mod tests {
                     &Inspector {
                         x64: true,
                         version: false,
-                        original: Some("nvngx_dlss.dll"),
+                        names: super_resolution(),
                     },
                     &trusted,
                     42
@@ -424,7 +509,111 @@ mod tests {
     }
 
     #[test]
-    fn rejects_a_renamed_dll_and_one_without_an_original_name() {
+    fn identifies_each_dll_by_the_strings_nvidia_writes() {
+        const STREAMLINE: &str = "NVIDIA STREAMLINE PRODUCTION";
+        for (file_name, original, internal, product) in [
+            // NGX, oldest to newest where the strings changed.
+            (
+                "nvngx_dlss.dll",
+                "CL 38955375",
+                "DLSSv2",
+                "NVIDIA Deep Learning SuperSampling",
+            ),
+            (
+                "nvngx_dlss.dll",
+                "CL 38955375",
+                "DLSSv3",
+                "NVIDIA Deep Learning SuperSampling",
+            ),
+            (
+                "nvngx_dlss.dll",
+                "CL 38955375",
+                "DLSS",
+                "NVIDIA Deep Learning SuperSampling",
+            ),
+            (
+                "nvngx_dlssd.dll",
+                "CL 39061540",
+                "DLSS",
+                "NVIDIA DLSS Ray Reconstruction",
+            ),
+            ("nvngx_dlssg.dll", "CL 39026150", "DLSS-G", "NVIDIA DLSS-G"),
+            (
+                "nvngx_dlssg.dll",
+                "CL 39026150",
+                "DLSS-G",
+                "NVIDIA DLSS-G MFGLW",
+            ),
+            (
+                "nvngx_deepdvc.dll",
+                "CL 38955375",
+                "DEEPDVC",
+                "NVIDIA DEEPDVC",
+            ),
+            // Streamline.
+            (
+                "sl.common.dll",
+                "SHA: b742680bf v2.14.16-rc2",
+                "SL.COMMON",
+                STREAMLINE,
+            ),
+            (
+                "sl.common.dll",
+                "SHA: b742680bf",
+                "SL.COMMON",
+                "NVIDIA STREAMLINE",
+            ),
+            (
+                "sl.imgui.dll",
+                "SHA: b742680bf",
+                "SL.IMGUI",
+                "NVIDIA STREAMLINE DEVELOPMENT",
+            ),
+            ("sl.directsr.dll", "SHA: 1", "SL.DirectSR", STREAMLINE),
+            ("sl.dlss.dll", "SHA: 1", "SL.DLSS", STREAMLINE),
+            ("sl.dlss_d.dll", "SHA: 1", "SL.DLSS_RR", STREAMLINE),
+            ("sl.dlss_g.dll", "SHA: 1", "SL.DLSS_G", STREAMLINE),
+        ] {
+            let actual = names(original, internal, product).file_name();
+            assert_eq!(actual.as_deref(), Some(file_name), "{internal} / {product}");
+        }
+    }
+
+    #[test]
+    fn strings_that_do_not_identify_a_dll_give_no_name() {
+        for (internal, product) in [
+            ("DLSS", "NVIDIA Something New"),
+            ("DLSS", ""),
+            // A Streamline name counts only with a Streamline product, and the
+            // other way round.
+            ("SL.DLSS", "Some Other Product"),
+            ("DLSS", "NVIDIA STREAMLINE PRODUCTION"),
+            // A longer product name is not a match.
+            ("DLSS", "NVIDIA Deep Learning SuperSampling Tool"),
+        ] {
+            let actual = names("CL 1", internal, product).file_name();
+            assert_eq!(actual, None, "{internal} / {product}");
+        }
+        assert_eq!(VersionNames::default().file_name(), None);
+        let no_internal_name = VersionNames {
+            internal_name: None,
+            ..names("SHA: 1", "", "NVIDIA STREAMLINE PRODUCTION")
+        };
+        assert_eq!(no_internal_name.file_name(), None);
+    }
+
+    #[test]
+    fn an_original_file_name_that_names_a_dll_decides() {
+        let mut strings = super_resolution();
+        strings.original_file_name = Some("nvngx_dlssg.DLL".into());
+        assert_eq!(strings.file_name().as_deref(), Some("nvngx_dlssg.DLL"));
+        // A DLL this app has no strings for is still identified by its name.
+        let other = names("nvngx_other.dll", "Other", "NVIDIA Other");
+        assert_eq!(other.file_name().as_deref(), Some("nvngx_other.dll"));
+    }
+
+    #[test]
+    fn rejects_a_renamed_dll_and_one_that_cannot_be_identified() {
         let directory = tempfile::tempdir().unwrap();
         let source = directory.path().join("NVNGX_DLSS.DLL");
         fs::write(&source, b"dll bytes").unwrap();
@@ -433,34 +622,78 @@ mod tests {
             status: SignatureStatus::Trusted,
             subject: Some("NVIDIA Corporation".into()),
         };
-        let inspector = |original| Inspector {
+        let inspector = |names| Inspector {
             x64: true,
             version: true,
-            original,
+            names,
         };
-        // Frame Generation renamed to the Super Resolution file name.
-        let renamed = store.import(&source, &inspector(Some("nvngx_dlssg.dll")), &trusted, 1);
-        assert!(
-            renamed.unwrap_err().to_string().contains("nvngx_dlssg.dll"),
-            "a renamed DLL must be refused"
-        );
+        let frame_generation = || names("CL 39026150", "DLSS-G", "NVIDIA DLSS-G MFGLW");
+        // Shares its `InternalName` with Super Resolution.
+        let ray_reconstruction = || names("CL 39061540", "DLSS", "NVIDIA DLSS Ray Reconstruction");
+        // Other DLLs renamed to the Super Resolution file name.
+        for (renamed, actual) in [
+            (frame_generation(), "nvngx_dlssg.dll"),
+            (ray_reconstruction(), "nvngx_dlssd.dll"),
+            (
+                names("SHA: 1", "SL.DLSS", "NVIDIA STREAMLINE PRODUCTION"),
+                "sl.dlss.dll",
+            ),
+            (
+                names(
+                    "nvngx_dlssg.dll",
+                    "DLSS",
+                    "NVIDIA Deep Learning SuperSampling",
+                ),
+                "nvngx_dlssg.dll",
+            ),
+        ] {
+            let error = store
+                .import(&source, &inspector(renamed), &trusted, 1)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(actual), "{error}");
+        }
+        for unidentified in [
+            VersionNames::default(),
+            names("CL 1", "DLSS", "NVIDIA Something New"),
+        ] {
+            assert!(
+                store
+                    .import(&source, &inspector(unidentified), &trusted, 1)
+                    .is_err()
+            );
+        }
+        assert_eq!(store.load_index().unwrap().records.len(), 0);
+        assert!(!directory.path().join("imports/objects").exists());
+
+        // Matching strings do not replace the signature check.
+        let unsigned = Trust {
+            status: SignatureStatus::Unsigned,
+            subject: None,
+        };
         assert!(
             store
-                .import(&source, &inspector(None), &trusted, 1)
+                .import(&source, &inspector(super_resolution()), &unsigned, 1)
                 .is_err()
         );
-        assert_eq!(store.load_index().unwrap().records.len(), 0);
         // The case of the name does not matter.
         store
-            .import(&source, &inspector(Some("nvngx_dlss.dll")), &trusted, 1)
+            .import(&source, &inspector(super_resolution()), &trusted, 1)
             .unwrap();
 
-        // An index record whose object reports another name is left out.
+        // An index record whose object is another DLL is left out.
         let (index, rejected) = store
-            .load_validated_index(&inspector(Some("nvngx_dlssd.dll")), &trusted)
+            .load_validated_index(&inspector(ray_reconstruction()), &trusted)
             .unwrap();
         assert_eq!(index.records.len(), 0);
         assert_eq!(rejected.len(), 1);
+        // It comes back when its strings identify it, as imports from before
+        // 1.5.0 do.
+        let (index, rejected) = store
+            .load_validated_index(&inspector(super_resolution()), &trusted)
+            .unwrap();
+        assert_eq!(index.records.len(), 1);
+        assert_eq!(rejected, Vec::<String>::new());
     }
 
     #[test]
@@ -472,7 +705,7 @@ mod tests {
         let inspector = Inspector {
             x64: true,
             version: true,
-            original: Some("nvngx_dlss.dll"),
+            names: super_resolution(),
         };
         let offline = Trust {
             status: SignatureStatus::RevocationOffline,
@@ -504,7 +737,7 @@ mod tests {
         let inspector = Inspector {
             x64: true,
             version: true,
-            original: Some("nvngx_dlss.dll"),
+            names: super_resolution(),
         };
         let trusted = Trust {
             status: SignatureStatus::Trusted,
@@ -538,7 +771,7 @@ mod tests {
         let inspector = Inspector {
             x64: true,
             version: true,
-            original: Some("nvngx_dlss.dll"),
+            names: super_resolution(),
         };
         let trusted = Trust {
             status: SignatureStatus::Trusted,
@@ -563,7 +796,7 @@ mod tests {
         let inspector = Inspector {
             x64: true,
             version: true,
-            original: Some("nvngx_dlss.dll"),
+            names: super_resolution(),
         };
         let trusted = Trust {
             status: SignatureStatus::Trusted,

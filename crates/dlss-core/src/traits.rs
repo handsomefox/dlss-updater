@@ -1,6 +1,7 @@
 use crate::{
     DiscoveryOutcome, DllMetadata, DllStructure, SystemToolDefinition, SystemToolId,
     SystemToolState, ToolChangePlan, ToolChangeResult, ToolRestorePoint, TrustPolicy, TrustReport,
+    VersionNames,
 };
 use std::path::{Path, PathBuf};
 
@@ -74,15 +75,15 @@ pub trait DllInspector: Send + Sync {
     fn inspect_structure(&self, path: &Path) -> Result<DllStructure, CoreError> {
         Ok(self.inspect(path)?.structure())
     }
-    /// Reads the `OriginalFilename` string from the DLL's version resource.
+    /// Reads the strings in the DLL's version resource that identify it.
     ///
-    /// The default reports none, so a caller that requires the name refuses
-    /// the file on an inspector that cannot read it.
+    /// The default reports none, so a caller that must identify the DLL
+    /// refuses the file on an inspector that cannot read them.
     ///
     /// # Errors
     /// Returns an error when the file cannot be read.
-    fn original_file_name(&self, _path: &Path) -> Result<Option<String>, CoreError> {
-        Ok(None)
+    fn version_names(&self, _path: &Path) -> Result<VersionNames, CoreError> {
+        Ok(VersionNames::default())
     }
 }
 pub trait TrustVerifier: Send + Sync {

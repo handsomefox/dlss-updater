@@ -9,7 +9,7 @@ use dlss_core::{
     PlatformCapabilities, PrivilegeBroker, RegistryValueSnapshot, RegistryView, RevocationStatus,
     SignatureStatus, StoreDiscoveryReport, StoreKind, SystemToolDefinition, SystemToolId,
     SystemToolProvider, SystemToolScope, SystemToolState, ToolChangePlan, ToolChangeResult,
-    ToolRestorePoint, TrustPolicy, TrustReport, TrustVerifier, check_original_file_name,
+    ToolRestorePoint, TrustPolicy, TrustReport, TrustVerifier, VersionNames, check_dll_identity,
     execute_plan, hash_file, hex_hash, identify_helper_source, indicator_state, is_custom_root,
     now_unix, nvidia_trust_problem, read_versioned_json_bytes, validate_indicator_restore,
     write_versioned_json,
@@ -141,8 +141,12 @@ impl DllInspector for WindowsDllInspector {
         })
     }
 
-    fn original_file_name(&self, path: &Path) -> Result<Option<String>, CoreError> {
-        version_string(path, "OriginalFilename")
+    fn version_names(&self, path: &Path) -> Result<VersionNames, CoreError> {
+        Ok(VersionNames {
+            original_file_name: version_string(path, "OriginalFilename")?,
+            internal_name: version_string(path, "InternalName")?,
+            product_name: version_string(path, "ProductName")?,
+        })
     }
 }
 
@@ -1380,7 +1384,7 @@ fn validate_file_plan(plan: &ElevatedFilePlan, base: &Path) -> Result<StagedFile
 /// - A release DLL needs an NVIDIA signature, and may use the offline
 ///   revocation fallback the release cache uses.
 /// - An import needs an NVIDIA signature with a completed revocation check,
-///   and an `OriginalFilename` that is the target's name.
+///   and version strings that identify it as the target's DLL.
 /// - A backup is what the game had, which need not be signed by NVIDIA. It is
 ///   checked as an x86-64 DLL only, because `identify_helper_source` allows
 ///   it only at its own original path.
@@ -1389,7 +1393,7 @@ fn validate_helper_source(path: &Path, kind: HelperSource, target: &Path) -> Res
         HelperSource::Release => validate_nvidia_dll(path, TrustPolicy::OfficialNvidiaCatalog),
         HelperSource::Import => {
             validate_nvidia_dll(path, TrustPolicy::Strict)?;
-            check_original_file_name(
+            check_dll_identity(
                 &WindowsDllInspector,
                 path,
                 target.file_name().unwrap_or_default(),
