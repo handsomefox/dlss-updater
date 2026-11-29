@@ -2,6 +2,13 @@
 
 Releases before 1.1.3 are listed on the [releases page](https://github.com/handsomefox/dlss-updater/releases).
 
+## 1.5.2
+
+- Update the libraries that read DLL files, unpack Streamline releases and app updates, open file
+  dialogs, list folders, handle dates, and read web addresses, along with smaller dependencies. The
+  web address library update clears a security advisory, RUSTSEC-2026-0592.
+- Build with Rust 1.100.1.
+
 ## 1.5.1
 
 - On a game's page in a narrow window, the folder path and the DLL counts no longer run under the
