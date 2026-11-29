@@ -2,6 +2,15 @@
 
 Releases before 1.1.3 are listed on the [releases page](https://github.com/handsomefox/dlss-updater/releases).
 
+## 1.5.3
+
+- **Import DLL** accepts NVIDIA's official DLLs again. Since 1.5.0 it looked for the DLL's file name
+  in a field where NVIDIA writes a build label, so it refused them with an error such as "the DLL's
+  version resource names it CL 38955375". It now identifies a DLL by the product and internal names
+  NVIDIA writes. A DLL renamed to another DLL's name is still refused, and so is one that the app
+  cannot identify.
+- DLLs you imported before 1.5.0 that disappeared for this reason are offered again.
+
 ## 1.5.2
 
 - Update the libraries that read DLL files, unpack Streamline releases and app updates, open file
