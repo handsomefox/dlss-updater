@@ -20,7 +20,7 @@ crossbeam-channel = "=0.5.17"
 eframe = { version = "=0.37.0", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "persistence", "x11"] }
 egui_extras = "=0.37.0"
 jiff = "=1.0.2"
-object = { version = "=0.40.0", features = ["pe"] }
+object = { version = "=0.41.0", features = ["pe"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std"] }
 serde = { version = "=1.0.229", features = ["derive"] }
@@ -29,8 +29,8 @@ sha2 = "=0.11.1"
 tempfile = "=3.27.0"
 thiserror = "=2.0.21"
 tracing = "=0.1.44"
-walkdir = "=2.5.0"
-zip = { version = "=9.2.0", default-features = false, features = ["deflate"] }
+walkdir = "=2.5.1"
+zip = { version = "=9.8.1", default-features = false, features = ["deflate"] }
 
 [profile.release]
 lto = "thin"
