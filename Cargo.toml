@@ -10,16 +10,16 @@ repository = "https://github.com/handsomefox/dlss-updater"
 description = "A Windows desktop app for safely updating official NVIDIA DLSS and Streamline DLLs"
 
 [workspace.dependencies]
-app-diagnostics = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
-app-elevation = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
-app-folders = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
-app-instance = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
-app-update = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
-app-update-ui = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.0", version = "=0.3.0" }
+app-diagnostics = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-elevation = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-folders = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-instance = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-update = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-update-ui = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
 crossbeam-channel = "=0.5.17"
 eframe = { version = "=0.37.0", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "persistence", "x11"] }
 egui_extras = "=0.37.0"
-jiff = "=0.2.38"
+jiff = "=1.0.2"
 object = { version = "=0.40.0", features = ["pe"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std"] }

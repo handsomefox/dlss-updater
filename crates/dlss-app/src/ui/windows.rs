@@ -21,7 +21,7 @@ fn format_local(timestamp: i64, format: &str) -> String {
         |_| timestamp.to_string(),
         |timestamp| {
             timestamp
-                .to_zoned(jiff::tz::TimeZone::system())
+                .to_zoned_datetime(jiff::tz::TimeZone::system())
                 .strftime(format)
                 .to_string()
         },
