@@ -2,6 +2,10 @@
 
 Releases before 1.1.3 are listed on the [releases page](https://github.com/handsomefox/dlss-updater/releases).
 
+## 1.5.4
+
+- Update the libraries that unpack Streamline releases and app updates, and handle dates.
+
 ## 1.5.3
 
 - **Import DLL** accepts NVIDIA's official DLLs again. Since 1.5.0 it looked for the DLL's file name
