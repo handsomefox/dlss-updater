@@ -2,6 +2,13 @@
 
 Releases before 1.1.3 are listed on the [releases page](https://github.com/handsomefox/dlss-updater/releases).
 
+## 1.5.5
+
+- Update the libraries that read JSON and DLL files, unpack Streamline releases and app updates,
+  check file hashes, handle dates, and call Windows, along with smaller dependencies. The JSON
+  library update clears three security advisories: RUSTSEC-2026-0649, RUSTSEC-2026-0650, and
+  RUSTSEC-2026-0659.
+
 ## 1.5.4
 
 - Update the libraries that unpack Streamline releases and app updates, and handle dates.
