@@ -38,9 +38,15 @@ pub fn managed_dll_entries(
                 Some(Ok(entry))
             }
             Ok(_) => None,
-            Err(error) => Some(Err(CoreError::Validation(format!(
-                "filesystem traversal failed: {error}"
-            )))),
+            Err(error) => {
+                // walkdir names only the path. Its source says what went wrong.
+                let reason = error
+                    .io_error()
+                    .map_or_else(String::new, |reason| format!(": {reason}"));
+                Some(Err(CoreError::Validation(format!(
+                    "filesystem traversal failed: {error}{reason}"
+                ))))
+            }
         })
         .map(|entry| {
             let path = entry?.into_path();

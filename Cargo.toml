@@ -10,26 +10,26 @@ repository = "https://github.com/handsomefox/dlss-updater"
 description = "A Windows desktop app for safely updating official NVIDIA DLSS and Streamline DLLs"
 
 [workspace.dependencies]
-app-diagnostics = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
-app-elevation = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
-app-folders = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
-app-instance = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
-app-update = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
-app-update-ui = { git = "https://github.com/handsomefox/app-internals", tag = "v0.3.1", version = "=0.3.1" }
+app-diagnostics = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
+app-elevation = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
+app-folders = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
+app-instance = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
+app-update = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
+app-update-ui = { git = "https://github.com/handsomefox/app-internals", tag = "v0.5.0", version = "=0.5.0" }
 crossbeam-channel = "=0.5.17"
-eframe = { version = "=0.37.0", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "persistence", "x11"] }
-egui_extras = "=0.37.0"
+eframe = { version = "=0.38.1", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "persistence", "x11"] }
+egui_extras = "=0.38.1"
 jiff = "=1.1.1"
 object = { version = "=0.41.1", features = ["pe"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 tempfile = "=3.27.0"
-thiserror = "=2.0.21"
+thiserror = "=2.0.24"
 tracing = "=0.1.45"
-walkdir = "=2.5.1"
+walkdir = "=3.1.1"
 zip = { version = "=9.10.0", default-features = false, features = ["deflate"] }
 
 [profile.release]

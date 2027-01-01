@@ -92,7 +92,12 @@ impl GithubCatalogClient {
         // `reqwest/rustls-no-provider` leaves provider selection to the
         // application. Installing ring is idempotent; an error only means a
         // provider was already installed by another client in this process.
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        #[expect(
+            deprecated,
+            reason = "app-update installs ring too, and explains why it keeps it"
+        )]
+        let provider = rustls::crypto::ring::default_provider();
+        let _ = provider.install_default();
         Ok(Self {
             // The blocking client applies this timeout to each wait on its own:
             // once for the response headers, then to every read of the body.

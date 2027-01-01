@@ -89,7 +89,7 @@ fn visuals(visuals: &mut egui::Visuals) {
     visuals.menu_corner_radius = egui::CornerRadius::same(8);
     visuals.extreme_bg_color = BG_APP;
     visuals.faint_bg_color = egui::Color32::from_rgb(0x19, 0x1F, 0x27);
-    visuals.code_bg_color = BG_APP;
+    visuals.code.bg_color = BG_APP;
     visuals.warn_fg_color = WARNING;
     visuals.error_fg_color = DANGER;
     visuals.hyperlink_color = egui::Color32::from_rgb(0x9A, 0xD1, 0x3D);
