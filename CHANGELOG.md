@@ -2,6 +2,13 @@
 
 Releases before 1.1.3 are listed on the [releases page](https://github.com/handsomefox/dlss-updater/releases).
 
+## 1.5.6
+
+- Use the app's Windows manifest, which earlier builds stored under a name that Windows ignores. It
+  lets the app open paths longer than 260 characters on systems that allow them.
+- Update the libraries that draw the window, list folders, and call Windows, along with smaller
+  dependencies. A folder that is swapped for a link while the app scans it is no longer followed.
+
 ## 1.5.5
 
 - Update the libraries that read JSON and DLL files, unpack Streamline releases and app updates,
